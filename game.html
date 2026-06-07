@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Catch My Heart — Ürək Tutma Oyunu</title>
+<style>
+  :root{
+    --bg1:#a8edea; --bg2:#fed6e3;
+    --accent:#ff7ab6; --accent-2:#ff5a9f;
+    --basket:#ff9ccf;
+    --ui-bg: rgba(255,255,255,0.06);
+    --glass: rgba(255,255,255,0.06);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;overflow:hidden;-webkit-tap-highlight-color:transparent;background:linear-gradient(180deg,var(--bg1),var(--bg2));}
+  #gameWrap{position:fixed;inset:0;display:flex;align-items:stretch;justify-content:center;}
+  canvas{display:block;width:100%;height:100%;}
+  header{
+    position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:30;
+    display:flex;align-items:center;gap:.8rem;padding:.45rem .7rem;border-radius:12px;background:var(--ui-bg);backdrop-filter:blur(6px);
+    box-shadow:0 6px 20px rgba(6,8,20,0.12);
+    color:#042; font-weight:700;
+  }
+  .hud{font-size:14px}
+  .hud .label{opacity:.85;margin-right:.45rem}
+  /* Basket design */
+  .basket{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:25;pointer-events:none;
+    width:140px;height:46px;border-radius:18px;background:linear-gradient(180deg,var(--basket),#ff6ba6);
+    box-shadow:0 8px 24px rgba(0,0,0,0.25), inset 0 -6px 12px rgba(0,0,0,0.06);
+    display:flex;align-items:center;justify-content:space-around;padding:6px 10px;
+    border:3px solid rgba(255,255,255,0.06);
+  }
+  .basket .rim{width:100%;height:10px;border-radius:10px;background:linear-gradient(90deg,#ffd6e8,rgba(255,255,255,0.06));position:absolute;top:-8px;left:0;opacity:.9}
+  .basket .dec{width:18px;height:6px;background:rgba(255,255,255,0.12);border-radius:2px}
+  /* center win message */
+  .overlay{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(0,0,0,0.45),rgba(0,0,0,0.6));z-index:60;padding:18px;box-sizing:border-box;
+  }
+  .card{
+    width:100%;max-width:760px;background:linear-gradient(180deg,#0d0621,rgba(13,6,33,0.88));
+    border-radius:14px;padding:20px;color:#fff;box-shadow:0 18px 50px rgba(4,4,10,0.6);
+    border:1px solid rgba(255,122,178,0.12);
+    text-align:center;
+  }
+  .card h2{margin:0 0 8px;font-size:20px;color:var(--accent)}
+  .card p{margin:0 0 12px;color:rgba(255,255,255,0.92);line-height:1.5}
+  .btn{
+    display:inline-block;padding:10px 16px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    color:#0b0b0b;font-weight:800;text-decoration:none;cursor:pointer;border:none;font-size:15px;
+    box-shadow:0 8px 26px rgba(255,122,178,0.18);transform:translateY(0);transition:transform .18s ease,box-shadow .18s;
+  }
+  .btn:active{transform:translateY(2px)}
+  .letter{
+    margin-top:14px;background:rgba(255,255,255,0.03);padding:14px;border-radius:10px;text-align:left;font-size:15px;color:#ffeef6;
+  }
+  /* small celebratory sparkle */
+  .sparkle{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle,#fff,#ffd6e8 40%,transparent 60%);pointer-events:none;opacity:0.95;z-index:40}
+  /* Prevent text selection while swiping */
+  *{touch-action:none;-webkit-user-select:none;-ms-user-select:none;user-select:none}
+  @media (max-width:520px){
+    .basket{width:110px;height:44px}
+    header{padding:.4rem .6rem}
+    .card{padding:16px}
+  }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <canvas id="c"></canvas>
+</div>
+
+<header>
+  <div class="hud"><span class="label">Tutulan ürəklər</span><span id="score">0</span>/20</div>
+</header>
+
+<!-- visual basket element follows JS-calculated position -->
+<div id="basketEl" class="basket" aria-hidden="true">
+  <div class="rim"></div>
+  <div class="dec"></div><div class="dec" style="opacity:.9"></div><div class="dec"></div>
+</div>
+
+<!-- overlay for win and letter modal -->
+<div id="overlay" class="overlay" role="dialog" aria-hidden="true">
+  <div id="card" class="card" role="document">
+    <h2 id="overlayTitle">Yetərincə sevgi topladın, indi isə hədiyyəni aç!</h2>
+    <!DOCTYPE html>
+    <html lang="az">
+    <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <title>Catch My Heart — Ürək Tutma Oyunu</title>
+    <style>
+      :root{--bg1:#a8edea;--bg2:#fed6e3;--accent:#ff7ab6;--accent-2:#ff5a9f;--basket:#ff9ccf;--ui-bg:rgba(255,255,255,0.06)}
+      html,body{height:100%;margin:0;overflow:hidden;background:linear-gradient(180deg,var(--bg1),var(--bg2));-webkit-tap-highlight-color:transparent}
+      #gameWrap{position:fixed;inset:0;display:flex;align-items:stretch;justify-content:center}
+      canvas{display:block;width:100%;height:100%}
+      header{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:30;display:flex;align-items:center;gap:.8rem;padding:.45rem .7rem;border-radius:12px;background:var(--ui-bg);backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(6,8,20,0.12);color:#042;font-weight:700}
+      .hud{font-size:14px}.hud .label{opacity:.85;margin-right:.45rem}
+      .homeBtn{background:linear-gradient(90deg,#9be7ff,#6fe6c3);padding:.45rem .7rem;border-radius:999px;color:#041;font-weight:800;text-decoration:none}
+      .basket{position:fixed;left:0;bottom:18px;z-index:25;pointer-events:none;width:140px;height:46px;border-radius:18px;background:linear-gradient(180deg,var(--basket),#ff6ba6);box-shadow:0 8px 24px rgba(0,0,0,0.25), inset 0 -6px 12px rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:space-around;padding:6px 10px;border:3px solid rgba(255,255,255,0.06)}
+      .basket .rim{width:100%;height:10px;border-radius:10px;background:linear-gradient(90deg,#ffd6e8,rgba(255,255,255,0.06));position:absolute;top:-8px;left:0;opacity:.9}
+      .basket .dec{width:18px;height:6px;background:rgba(255,255,255,0.12);border-radius:2px}
+      .overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(0,0,0,0.45),rgba(0,0,0,0.6));z-index:60;padding:18px;box-sizing:border-box}
+      .card{width:100%;max-width:760px;background:linear-gradient(180deg,#0d0621,rgba(13,6,33,0.88));border-radius:14px;padding:20px;color:#fff;box-shadow:0 18px 50px rgba(4,4,10,0.6);border:1px solid rgba(255,122,178,0.12);text-align:center}
+      .card h2{margin:0 0 8px;font-size:20px;color:var(--accent)}.card p{margin:0 0 12px;color:rgba(255,255,255,0.92);line-height:1.5}
+      .btn{display:inline-block;padding:10px 16px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#0b0b0b;font-weight:800;text-decoration:none;cursor:pointer;border:none;font-size:15px;box-shadow:0 8px 26px rgba(255,122,178,0.18);transition:transform .18s ease}
+      .letter{margin-top:14px;background:rgba(255,255,255,0.03);padding:14px;border-radius:10px;text-align:left;font-size:15px;color:#ffeef6}
+      *{touch-action:none;-webkit-user-select:none;-ms-user-select:none;user-select:none}
+      @media (max-width:520px){.basket{width:110px;height:44px}.card{padding:16px}}
+    </style>
+    </head>
+    <body>
+    <div id="gameWrap"><canvas id="c"></canvas></div>
+    <header>
+      <div class="hud"><span class="label">Tutulan ürəklər</span><span id="score">0</span>/20</div>
+      <a href="index.html" class="homeBtn">Ana Səhifə</a>
+    </header>
+    <div id="basketEl" class="basket" aria-hidden="true"><div class="rim"></div><div class="dec"></div><div class="dec" style="opacity:.9"></div><div class="dec"></div></div>
+    <div id="overlay" class="overlay" role="dialog" aria-hidden="true"><div id="card" class="card" role="document"><h2 id="overlayTitle">Yetərincə sevgi topladın, indi isə hədiyyəni aç!</h2><p id="overlayMsg">Məktubu açmaq üçün düyməni bas.</p><div style="display:flex;gap:12px;justify-content:center;align-items:center;margin-top:14px;flex-wrap:wrap"><button id="openLetter" class="btn">Məktubu Aç</button><button id="playAgain" class="btn" style="background:linear-gradient(90deg,#9be7ff,#6fe6c3)">Yenidən Oyna</button></div><div id="letterBox" class="letter" style="display:none;margin-top:14px"></div></div></div>
+
+    <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d', {alpha:false});
+    let DPR = Math.max(1, window.devicePixelRatio || 1);
+    function fitCanvas(){DPR = Math.max(1, window.devicePixelRatio || 1);canvas.width = Math.floor(window.innerWidth * DPR);canvas.height = Math.floor(window.innerHeight * DPR);canvas.style.width = window.innerWidth + 'px';canvas.style.height = window.innerHeight + 'px';ctx.setTransform(DPR,0,0,DPR,0,0);}window.addEventListener('resize', fitCanvas);fitCanvas();
+
+    const STATE = {score:0,finished:false,spawnTimer:0,spawnInterval:0.7,time:0};
+    const LETTERS = [
+      "Sən həyatımın ən gözəl təsadüfüsən. Hər gün sənin ilə daha dəyərli olur.",
+      "Bu kiçik oyun sənə olan sevgimin yanında heç nədir — amma ürəyim sənin üçündür.",
+      "Sən mənim gülümsəməyimin səbəbisən. Hər düşüncəm səni tapır.",
+      "Xəyallarım sənlə gözəldir. Səninlə hər anım bir bayramdır.",
+      "Hər anımda sənə təşəkkür edirəm — varlığın mənim üçün ən böyük hədiyyədir.",
+      "Səni tanımaq mənim ən gözəl sərgüzəştim oldu. Hər gün səni daha çox sevirəm.",
+      "Sənin səsin dünyamı dəyişdirir; sənin baxışın məni tamamlayır.",
+      "Səninlə olmaq sadəcə xoşbəxtlikdir. Birlikdə daha çox xatirə yaradaq.",
+      "Ürəyim sənin üçün döyünür — sənə olan sevgim hər gün daha da böyüyür.",
+      "Sənə dediyim hər söz ürəkdən gəlir. Mənim üçün hər şey sən olsan kifayətdir.",
+      "Sənin gülüşün mənə işıq verir. Bu məktubda bütün yaxşı hisslərim var.",
+      "Hər addımımda səni düşünürəm — sən mənim ən yaxın sirdaşım və sevgimsən.",
+      "Sevgim səni sakitləşdirir, sən mənim limanım, mənim evimsən.",
+      "Səni görmək hər şeyi daha sadə və daha dəyərli edir. Mənim üçün çox önəmlisən.",
+      "Səninlə vaxt bölüşmək ən böyük sərvətdir – hər anı minnətdarlıqla xatırlayıram.",
+      "Sənə yazdığım hər söz ürəkdən gəlir — bu, sadəcə başlanğıcdır.",
+      "Sən mənə güc verirsən; səninlə hər gün yeni bir şənlikdir.",
+      "Hər xatirəm səninlə daha rəngli olur — sənin üçün yaşamağa dəyər.",
+      "Sənin üçün gözəl arzularım var — hər gün sənə daha da yaxın olmaq istəyirəm.",
+      "Səninlə hər şey daha mənalıdır. Mənim üçün sən ən dəyərli varlıqsan.",
+      "Sənin qucağında özümü evdə hiss edirəm. Sənə olan sevgim sonsuzdur.",
+      "Sənə hər gün təşəkkür edirəm — varlığın mənim ən böyük ilhamımdır.",
+      "Səni sevdiyim üçün bu kiçik dünya daha parlaq olur.",
+      "Səninlə olmaq bir nağıldır; bizim hekayəmiz ən gözəl hissdir.",
+      "Səni tapdığım üçün şanslıyam — ürəyim daima sənə bağlıdır."];
+
+    const scoreEl = document.getElementById('score');
+    const basketEl = document.getElementById('basketEl');
+    const overlay = document.getElementById('overlay');
+    const openLetterBtn = document.getElementById('openLetter');
+    const playAgainBtn = document.getElementById('playAgain');
+    const letterBox = document.getElementById('letterBox');
+
+    const BASKET = {x:(window.innerWidth-140)/2,y:window.innerHeight-60,w:140,h:46,targetX:(window.innerWidth-140)/2,speed:0.18};
+    const objects = [], particles = [];
+    function rand(min,max){return Math.random()*(max-min)+min}
+    function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+    function spawnObject(){const w=window.innerWidth;const r=Math.random();let type='heart';if(r<0.55)type='heart';else if(r<0.85)type='star';else type='cat';const size=Math.floor(rand(28,44));const x=rand(12,w-12-size);const vy=rand(80,150)+STATE.time*3;objects.push({x,y:-size,size,type,vy,rot:rand(0,Math.PI*2)})}
+    function spawnParticles(x,y,color,count=12){for(let i=0;i<count;i++){const a=rand(0,Math.PI*2);const s=rand(20,120);particles.push({x,y,vx:Math.cos(a)*s*0.01,vy:Math.sin(a)*s*0.01 - rand(0.2,1.2),life:rand(0.45,0.95),age:0,color})}}
+    function drawHeart(ctx,x,y,size){ctx.save();ctx.translate(x+size/2,y+size/2);ctx.scale(size/44,size/44);ctx.fillStyle='#ff1744';ctx.beginPath();ctx.moveTo(0,12);ctx.bezierCurveTo(22,-12,44,8,0,40);ctx.bezierCurveTo(-44,8,-22,-12,0,12);ctx.fill();ctx.restore()}
+    function drawStar(ctx,x,y,size){const r=size/2;ctx.save();ctx.translate(x+size/2,y+size/2);ctx.fillStyle='#ffd700';ctx.beginPath();for(let i=0;i<5;i++){ctx.lineTo(Math.cos((18+72*i)/180*Math.PI)*r,-Math.sin((18+72*i)/180*Math.PI)*r);ctx.lineTo(Math.cos((54+72*i)/180*Math.PI)*(r*0.5),-Math.sin((54+72*i)/180*Math.PI)*(r*0.5))}ctx.closePath();ctx.fill();ctx.restore()}
+    function drawCat(ctx,x,y,size){ctx.save();ctx.translate(x,y);ctx.fillStyle='#ffb366';const s=size;ctx.beginPath();ctx.arc(s*0.5,s*0.35,s*0.32,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.moveTo(s*0.18,s*0.25);ctx.lineTo(s*0.30,s*0.06);ctx.lineTo(s*0.40,s*0.28);ctx.fill();ctx.beginPath();ctx.moveTo(s*0.82,s*0.25);ctx.lineTo(s*0.70,s*0.06);ctx.lineTo(s*0.60,s*0.28);ctx.fill();ctx.fillRect(s*0.18,s*0.52,s*0.64,s*0.34);ctx.fillStyle='#222';ctx.beginPath();ctx.arc(s*0.42,s*0.35,s*0.05,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(s*0.58,s*0.35,s*0.05,0,Math.PI*2);ctx.fill();ctx.restore()}
+
+    let last=performance.now();function loop(now){const dt=Math.min((now-last)/1000,0.05);last=now;if(!STATE.finished)update(dt);draw();requestAnimationFrame(loop)}
+    function update(dt){STATE.time+=dt;BASKET.x+=(BASKET.targetX-BASKET.x)*clamp(BASKET.speed*3*dt,0,1);STATE.spawnTimer+=dt;if(STATE.spawnTimer>=STATE.spawnInterval){STATE.spawnTimer=0;spawnObject();STATE.spawnInterval=Math.max(0.35,0.7-STATE.time*0.01)}for(let i=objects.length-1;i>=0;i--){const o=objects[i];o.y+=o.vy*dt;o.rot+=dt*1.2;const bx=BASKET.x;const by=window.innerHeight-BASKET.h-12;if(o.x<bx+BASKET.w&&o.x+o.size>bx&&o.y+o.size>by&&o.y<by+BASKET.h){if(o.type==='heart'&&!STATE.finished){STATE.score+=1;scoreEl.textContent=STATE.score;spawnParticles(o.x+o.size/2,o.y+o.size/2,'#ff6b9d',18)}else{spawnParticles(o.x+o.size/2,o.y+o.size/2,(o.type==='star')?'#fff176':'#ffd59e',10)}objects.splice(i,1);if(STATE.score>=20&&!STATE.finished){STATE.finished=true;setTimeout(()=>showWinOverlay(),250)}continue}if(o.y>window.innerHeight+80)objects.splice(i,1)}for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.age+=dt;p.x+=p.vx*60*dt;p.y+=p.vy*60*dt+dt*18;if(p.age>=p.life)particles.splice(i,1)}}
+    function draw(){const w=canvas.clientWidth;const h=canvas.clientHeight;ctx.fillStyle='#f7fbff';ctx.fillRect(0,0,w,h);const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#c3f0ff');g.addColorStop(1,'#fce7f0');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.fillStyle='#dff7e8';ctx.fillRect(0,h-86,w,86);for(const o of objects){ctx.save();ctx.translate(o.x+o.size/2,o.y+o.size/2);ctx.rotate(o.rot);ctx.translate(-o.size/2,-o.size/2);if(o.type==='heart')drawHeart(ctx,0,0,o.size);else if(o.type==='star')drawStar(ctx,0,0,o.size);else drawCat(ctx,0,0,o.size);ctx.restore()}for(const p of particles){const t=1-(p.age/p.life);ctx.globalAlpha=t;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,Math.max(1,t*4),0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}const bx=clamp(BASKET.x,8,window.innerWidth-BASKET.w-8);basketEl.style.transform=`translate3d(${bx}px,0,0)`;basketEl.style.left='0';basketEl.style.bottom='18px'}
+
+    function showWinOverlay(){overlay.style.display='flex';overlay.setAttribute('aria-hidden','false');letterBox.style.display='none';document.getElementById('overlayTitle').textContent='Yetərincə sevgi topladın, indi isə hədiyyəni aç!';document.getElementById('overlayMsg').textContent='Aşağıdakı düyməni sıx və ürək dolu məktubu al.'}
+    let lastLetterIndex=-1;function openRandomLetter(){if(LETTERS.length===0)return;let idx=Math.floor(Math.random()*LETTERS.length);let tries=0;while(idx===lastLetterIndex&&tries<6){idx=Math.floor(Math.random()*LETTERS.length);tries++}lastLetterIndex=idx;const text=LETTERS[idx];letterBox.textContent=text;letterBox.style.display='block';for(let i=0;i<30;i++)spawnParticles(window.innerWidth/2+rand(-80,80),window.innerHeight/2+rand(-60,60),['#ff6b9d','#ffd86b','#9be7ff'][Math.floor(rand(0,3))],6)}
+    function resetGame(){STATE.score=0;STATE.finished=false;STATE.spawnTimer=0;STATE.spawnInterval=0.7;STATE.time=0;objects.length=0;particles.length=0;scoreEl.textContent='0';overlay.style.display='none';overlay.setAttribute('aria-hidden','true')}
+
+    window.addEventListener('mousemove',(e)=>{const rect=canvas.getBoundingClientRect();BASKET.targetX=e.clientX-rect.left-BASKET.w/2});window.addEventListener('touchmove',(e)=>{if(e.touches&&e.touches[0]){const rect=canvas.getBoundingClientRect();BASKET.targetX=e.touches[0].clientX-rect.left-BASKET.w/2;e.preventDefault()}},{passive:false});window.addEventListener('touchstart',(e)=>{e.preventDefault()},{passive:false});
+    openLetterBtn.addEventListener('click',openRandomLetter);playAgainBtn.addEventListener('click',()=>{resetGame()});document.body.addEventListener('touchmove',function(e){e.preventDefault()},{passive:false});requestAnimationFrame(loop);window.addEventListener('keydown',(e)=>{if(e.key==='ArrowLeft')BASKET.targetX-=40;if(e.key==='ArrowRight')BASKET.targetX+=40});BASKET.x=(window.innerWidth-BASKET.w)/2;BASKET.targetX=BASKET.x;basketEl.style.width=BASKET.w+'px';basketEl.style.height=BASKET.h+'px';
+    </script>
+    </body>
+    </html>
+    BASKET.targetX = e.touches[0].clientX - rect.left - BASKET.w/2;
+    e.preventDefault();
+  }
+},{passive:false});
+window.addEventListener('touchstart', (e)=>{ e.preventDefault(); }, {passive:false});
+
+/* Button handlers */
+openLetterBtn.addEventListener('click', openRandomLetter);
+playAgainBtn.addEventListener('click', ()=>{
+  resetGame();
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Catch My Heart — Ürək Tutma Oyunu</title>
+<style>
+  :root{
+    --bg1:#a8edea; --bg2:#fed6e3;
+    --accent:#ff7ab6; --accent-2:#ff5a9f;
+    --basket:#ff9ccf;
+    --ui-bg: rgba(255,255,255,0.06);
+    --glass: rgba(255,255,255,0.06);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  }
+  html,body{height:100%;margin:0;overflow:hidden;-webkit-tap-highlight-color:transparent;background:linear-gradient(180deg,var(--bg1),var(--bg2));}
+  #gameWrap{position:fixed;inset:0;display:flex;align-items:stretch;justify-content:center;}
+  canvas{display:block;width:100%;height:100%;}
+  header{
+    position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:30;
+    display:flex;align-items:center;gap:.8rem;padding:.45rem .7rem;border-radius:12px;background:var(--ui-bg);backdrop-filter:blur(6px);
+    box-shadow:0 6px 20px rgba(6,8,20,0.12);
+    color:#042; font-weight:700;
+  }
+  .hud{font-size:14px}
+  .hud .label{opacity:.85;margin-right:.45rem}
+  .homeBtn{background:linear-gradient(90deg,#9be7ff,#6fe6c3);padding:.45rem .7rem;border-radius:999px;color:#041;font-weight:800;text-decoration:none}
+  /* Basket design */
+  .basket{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:25;pointer-events:none;
+    width:140px;height:46px;border-radius:18px;background:linear-gradient(180deg,var(--basket),#ff6ba6);
+    box-shadow:0 8px 24px rgba(0,0,0,0.25), inset 0 -6px 12px rgba(0,0,0,0.06);
+    display:flex;align-items:center;justify-content:space-around;padding:6px 10px;
+    border:3px solid rgba(255,255,255,0.06);
+  }
+  .basket .rim{width:100%;height:10px;border-radius:10px;background:linear-gradient(90deg,#ffd6e8,rgba(255,255,255,0.06));position:absolute;top:-8px;left:0;opacity:.9}
+  .basket .dec{width:18px;height:6px;background:rgba(255,255,255,0.12);border-radius:2px}
+  /* center win message */
+  .overlay{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(0,0,0,0.45),rgba(0,0,0,0.6));z-index:60;padding:18px;box-sizing:border-box;
+  }
+  .card{
+    width:100%;max-width:760px;background:linear-gradient(180deg,#0d0621,rgba(13,6,33,0.88));
+    border-radius:14px;padding:20px;color:#fff;box-shadow:0 18px 50px rgba(4,4,10,0.6);
+    border:1px solid rgba(255,122,178,0.12);
+    text-align:center;
+  }
+  .card h2{margin:0 0 8px;font-size:20px;color:var(--accent)}
+  .card p{margin:0 0 12px;color:rgba(255,255,255,0.92);line-height:1.5}
+  .btn{
+    display:inline-block;padding:10px 16px;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent-2));
+    color:#0b0b0b;font-weight:800;text-decoration:none;cursor:pointer;border:none;font-size:15px;
+    box-shadow:0 8px 26px rgba(255,122,178,0.18);transform:translateY(0);transition:transform .18s ease,box-shadow .18s;
+  }
+  .btn:active{transform:translateY(2px)}
+  .letter{
+    margin-top:14px;background:rgba(255,255,255,0.03);padding:14px;border-radius:10px;text-align:left;font-size:15px;color:#ffeef6;
+  }
+  /* small celebratory sparkle */
+  .sparkle{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle,#fff,#ffd6e8 40%,transparent 60%);pointer-events:none;opacity:0.95;z-index:40}
+  /* Prevent text selection while swiping */
+  *{touch-action:none;-webkit-user-select:none;-ms-user-select:none;user-select:none}
+  @media (max-width:520px){
+    .basket{width:110px;height:44px}
+    header{padding:.4rem .6rem}
+    .card{padding:16px}
+  }
+</style>
+</head>
+<body>
+<div id="gameWrap">
+  <canvas id="c"></canvas>
+</div>
+
+<header>
+  <div class="hud"><span class="label">Tutulan ürəklər</span><span id="score">0</span>/20</div>
+  <a href="index.html" class="homeBtn">Ana Səhifə</a>
+</header>
+
+<!-- visual basket element follows JS-calculated position -->
+<div id="basketEl" class="basket" aria-hidden="true">
+  <div class="rim"></div>
+  <div class="dec"></div><div class="dec" style="opacity:.9"></div><div class="dec"></div>
+</div>
+
+<!-- overlay for win and letter modal -->
+<div id="overlay" class="overlay" role="dialog" aria-hidden="true">
+  <div id="card" class="card" role="document">
+    <h2 id="overlayTitle">Yetərincə sevgi topladın, indi isə hədiyyəni aç!</h2>
+    <p id="overlayMsg">Məktubu açmaq üçün düyməni bas.</p>
+    <div style="display:flex;gap:12px;justify-content:center;align-items:center;margin-top:14px;flex-wrap:wrap">
+      <button id="openLetter" class="btn">Məktubu Aç</button>
+      <button id="playAgain" class="btn" style="background:linear-gradient(90deg,#9be7ff,#6fe6c3)">Yenidən Oyna</button>
+      <a href="index.html" class="btn" style="background:linear-gradient(90deg,#ffd6a8,#ffb3d1);text-decoration:none;color:#0b0b0b">Ana Səhifə</a>
+    </div>
+    <div id="letterBox" class="letter" style="display:none;margin-top:14px"></div>
+  </div>
+</div>
+
+<script>
+/* --- Catch My Heart: Single-file game ---
+   Letters array is defined below (LETTERS). To add more letters, append strings to that array.
+   Each time "Məktubu Aç" is pressed a random letter from the list will be shown.
+*/
+
+/* Canvas setup */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d', {alpha:false});
+let DPR = Math.max(1, window.devicePixelRatio || 1);
+
+function fitCanvas(){
+  DPR = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.floor(window.innerWidth * DPR);
+  canvas.height = Math.floor(window.innerHeight * DPR);
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+
+/* Game state */
+const STATE = {
+  score:0,
+  finished:false,
+  spawnTimer:0,
+  spawnInterval:0.7, // seconds
+  time:0,
+};
+
+/* Letters (Azerbaijani). Extend this array to add more letters. */
+const LETTERS = [
+  "Sən həyatımın ən gözəl təsadüfüsən. Hər gün sənin ilə daha dəyərli olur.",
+  "Bu kiçik oyun sənə olan sevgimin yanında heç nədir — amma ürəyim sənin üçündür.",
+  "Sən mənim gülümsəməyimin səbəbisən. Hər düşüncəm səni tapır.",
+  "Xəyallarım sənlə gözəldir. Səninlə hər anım bir bayramdır.",
+  "Hər anımda sənə təşəkkür edirəm — varlığın mənim üçün ən böyük hədiyyədir.",
+  "Səni tanımaq mənim ən gözəl sərgüzəştim oldu. Hər gün səni daha çox sevirəm.",
+  "Sənin səsin dünyamı dəyişdirir; sənin baxışın məni tamamlayır.",
+  "Səninlə olmaq sadəcə xoşbəxtlikdir. Birlikdə daha çox xatirə yaradaq.",
+  "Ürəyim sənin üçün döyünür — sənə olan sevgim hər gün daha da böyüyür.",
+  "Sənə dediyim hər söz ürəkdən gəlir. Mənim üçün hər şey sən olsan kifayətdir.",
+  "Sənin gülüşün mənə işıq verir. Bu məktubda bütün yaxşı hisslərim var.",
+  "Hər addımımda səni düşünürəm — sən mənim ən yaxın sirdaşım və sevgimsən.",
+  "Sevgim səni sakitləşdirir, sən mənim limanım, mənim evimsən.",
+  "Səni görmək hər şeyi daha sadə və daha dəyərli edir. Mənim üçün çox önəmlisən.",
+  "Səninlə vaxt bölüşmək ən böyük sərvətdir – hər anı minnətdarlıqla xatırlayıram.",
+  "Sənə yazdığım hər söz ürəkdən gəlir — bu, sadəcə başlanğıcdır.",
+  "Sən mənə güc verirsən; səninlə hər gün yeni bir şənlikdir.",
+  "Hər xatirəm səninlə daha rəngli olur — sənin üçün yaşamağa dəyər.",
+  "Sənin üçün gözəl arzularım var — hər gün sənə daha da yaxın olmaq istəyirəm.",
+  "Səninlə hər şey daha mənalıdır. Mənim üçün sən ən dəyərli varlıqsan.",
+  "Sənin qucağında özümü evdə hiss edirəm. Sənə olan sevgim sonsuzdur.",
+  "Sənə hər gün təşəkkür edirəm — varlığın mənim ən böyük ilhamımdır.",
+  "Səni sevdiyim üçün bu kiçik dünya daha parlaq olur.",
+  "Səninlə olmaq bir nağıldır; bizim hekayəmiz ən gözəl hissdir.",
+  "Səni tapdığım üçün şanslıyam — ürəyim daima sənə bağlıdır."
+];
+
+/* DOM elements */
+const scoreEl = document.getElementById('score');
+const basketEl = document.getElementById('basketEl');
+const overlay = document.getElementById('overlay');
+const openLetterBtn = document.getElementById('openLetter');
+const playAgainBtn = document.getElementById('playAgain');
+const letterBox = document.getElementById('letterBox');
+
+/* Basket (player) */
+const BASKET = {
+  x: window.innerWidth/2 - 70,
+  y: window.innerHeight - 60,
+  w: 140,
+  h: 46,
+  targetX: window.innerWidth/2 - 70,
+  speed: 0.18 // lerp factor
+};
+
+/* Objects falling from top */
+const objects = []; // {x,y,size,type,vy,life}
+const particles = [];
+
+/* Helpers */
+function rand(min,max){ return Math.random()*(max-min)+min; }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+/* Spawn logic */
+function spawnObject(){
+  const w = window.innerWidth;
+  // weighted types: heart 55%, star 30%, cat 15%
+  const r = Math.random();
+  let type = 'heart';
+  if(r < 0.55) type = 'heart';
+  else if(r < 0.85) type = 'star';
+  else type = 'cat';
+  const size = Math.floor(rand(28,44));
+  const x = rand(12, w - 12 - size);
+  const vy = rand(80,150) + STATE.time * 3; // slightly speed up over time
+  objects.push({x,y: -size, size, type, vy, rot: rand(0,Math.PI*2)});
+}
+
+/* Particles for catch effect */
+function spawnParticles(x,y,color,count=12){
+  for(let i=0;i<count;i++){
+    const a = rand(0,Math.PI*2);
+    const s = rand(20,120);
+    particles.push({
+      x, y,
+      vx: Math.cos(a)*s*0.01,
+      vy: Math.sin(a)*s*0.01 - rand(0.2,1.2),
+      life: rand(0.45,0.95),
+      age:0,
+      color
+    });
+  }
+}
+
+/* Draw helpers for objects using emoji/SVG-like shapes */
+function drawHeart(ctx,x,y,size){
+  ctx.save();
+  ctx.translate(x+size/2, y+size/2);
+  ctx.scale(size/44, size/44);
+  ctx.fillStyle = "#ff1744";
+  ctx.beginPath();
+  ctx.moveTo(0,12);
+  ctx.bezierCurveTo(22,-12,44,8,0,40);
+  ctx.bezierCurveTo(-44,8,-22,-12,0,12);
+  ctx.fill();
+  ctx.restore();
+}
+function drawStar(ctx,x,y,size){
+  const r = size/2;
+  ctx.save(); ctx.translate(x+size/2,y+size/2);
+  ctx.fillStyle = "#ffd700";
+  ctx.beginPath();
+  for(let i=0;i<5;i++){
+    ctx.lineTo(Math.cos((18+72*i)/180*Math.PI)*r, -Math.sin((18+72*i)/180*Math.PI)*r);
+    ctx.lineTo(Math.cos((54+72*i)/180*Math.PI)*(r*0.5), -Math.sin((54+72*i)/180*Math.PI)*(r*0.5));
+  }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function drawCat(ctx,x,y,size){
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle = "#ffb366";
+  const s = size;
+  ctx.beginPath(); ctx.arc(s*0.5,s*0.35,s*0.32,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(s*0.18,s*0.25); ctx.lineTo(s*0.30,s*0.06); ctx.lineTo(s*0.40,s*0.28); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(s*0.82,s*0.25); ctx.lineTo(s*0.70,s*0.06); ctx.lineTo(s*0.60,s*0.28); ctx.fill();
+  ctx.fillRect(s*0.18,s*0.52,s*0.64,s*0.34);
+  ctx.fillStyle="#222"; ctx.beginPath(); ctx.arc(s*0.42,s*0.35, s*0.05,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s*0.58,s*0.35, s*0.05,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+/* Update & draw loop */
+let last = performance.now();
+function loop(now){
+  const dt = Math.min((now-last)/1000, 0.05);
+  last = now;
+  if(!STATE.finished){
+    update(dt);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* Update game state */
+function update(dt){
+  STATE.time += dt;
+  // basket lerp towards targetX
+  BASKET.x += (BASKET.targetX - BASKET.x) * clamp(BASKET.speed*3*dt, 0, 1);
+  // spawn
+  STATE.spawnTimer += dt;
+  if(STATE.spawnTimer >= STATE.spawnInterval){
+    // gradually slightly increase spawn rate and decrease interval to keep fun
+    STATE.spawnTimer = 0;
+    spawnObject();
+    STATE.spawnInterval = Math.max(0.35, 0.7 - STATE.time*0.01);
+  }
+  // objects update
+  for(let i = objects.length-1; i>=0; i--){
+    const o = objects[i];
+    o.y += o.vy * dt;
+    o.rot += dt * 1.2;
+    // collision with basket (simple box)
+    const bx = BASKET.x;
+    const by = window.innerHeight - BASKET.h - 12;
+    if(o.x < bx + BASKET.w && o.x + o.size > bx && o.y + o.size > by && o.y < by + BASKET.h){
+      // caught
+      if(o.type === 'heart' && !STATE.finished){
+        STATE.score += 1;
+        scoreEl.textContent = STATE.score;
+        spawnParticles(o.x + o.size/2, o.y + o.size/2, '#ff6b9d', 18);
+        // small pop visual (temporary sparkle)
+      } else {
+        spawnParticles(o.x + o.size/2, o.y + o.size/2, (o.type==='star')? '#fff176':'#ffd59e', 10);
+      }
+      objects.splice(i,1);
+      if(STATE.score >= 20 && !STATE.finished){
+        STATE.finished = true;
+        setTimeout(()=> showWinOverlay(), 250);
+      }
+      continue;
+    }
+    // remove if off screen
+    if(o.y > window.innerHeight + 80) objects.splice(i,1);
+  }
+  // particles
+  for(let i = particles.length-1; i>=0; i--){
+    const p = particles[i];
+    p.age += dt;
+    p.x += p.vx * 60 * dt;
+    p.y += p.vy * 60 * dt + dt*18;
+    if(p.age >= p.life) particles.splice(i,1);
+  }
+}
+
+/* Draw everything */
+function draw(){
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  // background subtle sky + clouds drawn via soft rectangles
+  ctx.fillStyle = '#f7fbff';
+  ctx.fillRect(0,0,w,h);
+  // soft gradient sky
+  const g = ctx.createLinearGradient(0,0,0,h);
+  g.addColorStop(0,'#c3f0ff'); g.addColorStop(1,'#fce7f0');
+  ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+  // ground strip
+  ctx.fillStyle = '#dff7e8';
+  ctx.fillRect(0,h-86,w,86);
+  // draw objects
+  for(const o of objects){
+    ctx.save();
+    ctx.translate(o.x + o.size/2, o.y + o.size/2);
+    ctx.rotate(o.rot);
+    ctx.translate(-o.size/2, -o.size/2);
+    if(o.type === 'heart') drawHeart(ctx,0,0,o.size);
+    else if(o.type === 'star') drawStar(ctx,0,0,o.size);
+    else drawCat(ctx,0,0,o.size);
+    ctx.restore();
+  }
+  // particles
+  for(const p of particles){
+    const t = 1 - (p.age / p.life);
+    ctx.globalAlpha = t;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(1, t*4), 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  // draw basket (actual DOM element follows JS position for nice CSS)
+  const bx = clamp(BASKET.x, 8, window.innerWidth - BASKET.w - 8);
+  basketEl.style.transform = `translate3d(${bx}px, 0, 0)`;
+  basketEl.style.left = '0';
+  basketEl.style.bottom = '18px';
+  // small UI text center top
+  ctx.fillStyle = 'rgba(6,8,10,0.06)';
+  ctx.font = '600 14px Inter, system-ui, sans-serif';
+}
+
+/* Win overlay */
+function showWinOverlay(){
+  overlay.style.display = 'flex';
+  overlay.setAttribute('aria-hidden','false');
+  letterBox.style.display = 'none';
+  document.getElementById('overlayTitle').textContent = 'Yetərincə sevgi topladın, indi isə hədiyyəni aç!';
+  document.getElementById('overlayMsg').textContent = 'Aşağıdakı düyməni sıx və ürək dolu məktubu al.';
+}
+
+/* Open a random letter from LETTERS (ensures variety) */
+let lastLetterIndex = -1;
+function openRandomLetter(){
+  if(LETTERS.length === 0) return;
+  let idx = Math.floor(Math.random()*LETTERS.length);
+  // avoid immediate repeat
+  let tries = 0;
+  while(idx === lastLetterIndex && tries < 6){ idx = Math.floor(Math.random()*LETTERS.length); tries++; }
+  lastLetterIndex = idx;
+  const text = LETTERS[idx];
+  letterBox.textContent = text;
+  letterBox.style.display = 'block';
+  // optional small confetti particles
+  for(let i=0;i<30;i++) spawnParticles(window.innerWidth/2 + rand(-80,80), window.innerHeight/2 + rand(-60,60), ['#ff6b9d','#ffd86b','#9be7ff'][Math.floor(rand(0,3))], 6);
+}
+
+/* Restart game (soft reset) */
+function resetGame(){
+  STATE.score = 0;
+  STATE.finished = false;
+  STATE.spawnTimer = 0;
+  STATE.spawnInterval = 0.7;
+  STATE.time = 0;
+  objects.length = 0;
+  particles.length = 0;
+  scoreEl.textContent = '0';
+  overlay.style.display = 'none';
+  overlay.setAttribute('aria-hidden','true');
+}
+
+/* Input handling: mouse and touch move control basket target */
+window.addEventListener('mousemove', (e)=>{
+  const rect = canvas.getBoundingClientRect();
+  BASKET.targetX = e.clientX - rect.left - BASKET.w/2;
+});
+window.addEventListener('touchmove', (e)=>{
+  if(e.touches && e.touches[0]){
+    const rect = canvas.getBoundingClientRect();
+    BASKET.targetX = e.touches[0].clientX - rect.left - BASKET.w/2;
+    e.preventDefault();
+  }
+},{passive:false});
+window.addEventListener('touchstart', (e)=>{ e.preventDefault(); }, {passive:false});
+
+/* Button handlers */
+openLetterBtn.addEventListener('click', openRandomLetter);
+playAgainBtn.addEventListener('click', ()=>{
+  resetGame();
+});
+
+/* Prevent page scroll on mobile */
+document.body.addEventListener('touchmove', function(e){ e.preventDefault(); }, {passive:false});
+
+/* Start loop */
+requestAnimationFrame(loop);
+
+/* Accessibility: allow keyboard left/right for desktop */
+window.addEventListener('keydown', (e)=>{
+  if(e.key === 'ArrowLeft') BASKET.targetX -= 40;
+  if(e.key === 'ArrowRight') BASKET.targetX += 40;
+});
+
+/* Ensure basket initial position matches */
+BASKET.x = (window.innerWidth - BASKET.w)/2;
+BASKET.targetX = BASKET.x;
+basketEl.style.width = BASKET.w + 'px';
+basketEl.style.height = BASKET.h + 'px';
+</script>
+</body>
+</html>
